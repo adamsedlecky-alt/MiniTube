@@ -1,4 +1,3 @@
-```yaml
 workflows:
   minitube-ios:
     name: MiniTube iOS Build
@@ -55,4 +54,3 @@ workflows:
     artifacts:
       - build/Build/Products/Debug-iphoneos/MiniTube.app
       - build/Logs/**/*.log
-```
