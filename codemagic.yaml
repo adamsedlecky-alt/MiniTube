@@ -1,0 +1,30 @@
+workflows:
+  minitube-ios:
+    name: MiniTube iOS Build
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      xcode: latest
+
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+
+      - name: Generate Xcode project
+        script: xcodegen generate
+
+      - name: Build MiniTube
+        script: |
+          xcodebuild \
+            -project MiniTube.xcodeproj \
+            -scheme MiniTube \
+            -configuration Debug \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+    artifacts:
+      - build/Build/Products/Debug-iphoneos/MiniTube.app
+      - build/Logs/**/*.log

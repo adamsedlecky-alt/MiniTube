@@ -1,0 +1,32 @@
+name: MiniTube
+
+options:
+  bundleIdPrefix: cz.minitube
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  MiniTube:
+    type: application
+    platform: iOS
+    sources:
+      - path: MiniTube
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.minitube.app
+        SWIFT_VERSION: 5.0
+    dependencies:
+      - target: MiniTubeMessagesExtension
+        embed: true
+
+  MiniTubeMessagesExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MiniTubeMessagesExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.minitube.app.messages
+        INFOPLIST_FILE: MiniTubeMessagesExtension/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_VERSION: 5.0
