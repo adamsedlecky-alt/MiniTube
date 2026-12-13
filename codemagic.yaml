@@ -27,6 +27,29 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+            - name: Inject YouTube API Key
+        script: |
+          python3 - <<'PY'
+          import os
+          import plistlib
+
+          key = os.environ.get("YOUTUBE_API_KEY")
+          if not key:
+              raise SystemExit("YOUTUBE_API_KEY is missing")
+
+          path = "build/Build/Products/Debug-iphoneos/MiniTube.app/PlugIns/MiniTubeMessagesExtension.appex/Info.plist"
+
+          with open(path, "rb") as f:
+              data = plistlib.load(f)
+
+          data["YOUTUBE_API_KEY"] = key
+
+          with open(path, "wb") as f:
+              plistlib.dump(data, f)
+
+          print("YouTube API key injected successfully.")
+          PY
+      
     artifacts:
       - build/Build/Products/Debug-iphoneos/MiniTube.app
       - build/Logs/**/*.log
