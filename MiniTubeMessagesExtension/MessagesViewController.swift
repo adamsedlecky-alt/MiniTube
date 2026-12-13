@@ -600,61 +600,25 @@ final class MiniTubePlayerViewController: UIViewController {
 
     private func loadVideo() {
 
-        let html = """
-        <!DOCTYPE html>
-        <html>
-        <head>
+        let playerURL = "https://adamsedlecky-alt.github.io/MiniTube/player.html"
 
-        <meta name="viewport"
-              content="width=device-width,
-              initial-scale=1.0,
-              maximum-scale=1.0,
-              user-scalable=no">
+        guard var components = URLComponents(string: playerURL) else {
+            return
+        }
 
-        <style>
+        components.queryItems = [
+            URLQueryItem(name: "v", value: videoID)
+        ]
 
-            html, body {
-                margin: 0;
-                padding: 0;
-                width: 100%;
-                height: 100%;
-                background: black;
-                overflow: hidden;
-            }
+        guard let url = components.url else {
+            return
+        }
 
-            iframe {
-                width: 100%;
-                height: 100%;
-                border: 0;
-            }
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 30
 
-        </style>
-
-        </head>
-
-        <body>
-
-            <iframe
-                src="https://www.youtube.com/embed/\(videoID)?playsinline=1"
-                title="MiniTube YouTube Player"
-                allow="accelerometer;
-                       autoplay;
-                       clipboard-write;
-                       encrypted-media;
-                       gyroscope;
-                       picture-in-picture;
-                       web-share"
-                allowfullscreen>
-            </iframe>
-
-        </body>
-        </html>
-        """
-
-        webView.loadHTMLString(
-            html,
-            baseURL: URL(string: "https://www.youtube.com")
-        )
+        webView.load(request)
     }
 
     // MARK: Close Player
