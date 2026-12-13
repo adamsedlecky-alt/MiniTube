@@ -1,10 +1,13 @@
+```swift
 import UIKit
 import Messages
+import WebKit
 
 // MARK: - YouTube API Models
 
 struct YouTubeSearchResponse: Decodable {
     let items: [YouTubeVideo]
+    let nextPageToken: String?
 }
 
 struct YouTubeVideo: Decodable {
@@ -81,9 +84,7 @@ final class VideoCell: UITableViewCell {
         titleLabel.textColor = .white
         titleLabel.numberOfLines = 2
 
-        channelLabel.font = .systemFont(
-            ofSize: 12
-        )
+        channelLabel.font = .systemFont(ofSize: 12)
         channelLabel.textColor = .lightGray
         channelLabel.numberOfLines = 1
 
@@ -175,7 +176,7 @@ final class VideoCell: UITableViewCell {
     }
 }
 
-// MARK: - MiniTube
+// MARK: - MiniTube Messages Extension
 
 final class MessagesViewController:
     MSMessagesAppViewController,
@@ -184,12 +185,14 @@ final class MessagesViewController:
     UISearchBarDelegate {
 
     private let searchBar = UISearchBar()
+
     private let tableView = UITableView(
         frame: .zero,
         style: .plain
     )
 
     private let statusLabel = UILabel()
+
     private let activityIndicator = UIActivityIndicatorView(
         style: .medium
     )
@@ -353,12 +356,9 @@ final class MessagesViewController:
         URLSession.shared.dataTask(with: url) {
             [weak self] data, response, error in
 
-            DispatchQueue.main.async {
-                self?.activityIndicator.stopAnimating()
-            }
-
             if let error = error {
                 DispatchQueue.main.async {
+                    self?.activityIndicator.stopAnimating()
                     self?.statusLabel.text =
                         "Chyba připojení: \(error.localizedDescription)"
                 }
@@ -368,6 +368,7 @@ final class MessagesViewController:
             guard let httpResponse = response as? HTTPURLResponse,
                   let data = data else {
                 DispatchQueue.main.async {
+                    self?.activityIndicator.stopAnimating()
                     self?.statusLabel.text =
                         "Nepodařilo se získat odpověď YouTube."
                 }
@@ -376,6 +377,7 @@ final class MessagesViewController:
 
             guard httpResponse.statusCode == 200 else {
                 DispatchQueue.main.async {
+                    self?.activityIndicator.stopAnimating()
                     self?.statusLabel.text =
                         "YouTube API vrátilo chybu: HTTP \(httpResponse.statusCode)"
                 }
@@ -389,6 +391,7 @@ final class MessagesViewController:
                 )
 
                 DispatchQueue.main.async {
+                    self?.activityIndicator.stopAnimating()
                     self?.videos = result.items
                     self?.tableView.reloadData()
 
@@ -403,6 +406,7 @@ final class MessagesViewController:
 
             } catch {
                 DispatchQueue.main.async {
+                    self?.activityIndicator.stopAnimating()
                     self?.statusLabel.text =
                         "Nepodařilo se zpracovat výsledky YouTube."
                 }
@@ -442,7 +446,7 @@ final class MessagesViewController:
         return 88
     }
 
-    // MARK: Share Video
+    // MARK: Open Player
 
     func tableView(
         _ tableView: UITableView,
@@ -453,40 +457,211 @@ final class MessagesViewController:
             animated: true
         )
 
-        guard let conversation = activeConversation else {
-            statusLabel.text =
-                "Otevři MiniTube v konverzaci iMessage."
-            return
-        }
-
         let video = videos[indexPath.row]
 
-        guard let videoURL = URL(
-            string: "https://www.youtube.com/watch?v=\(video.id.videoId)"
-        ) else {
-            return
-        }
+        let player = MiniTubePlayerViewController(
+            videoID: video.id.videoId,
+            videoTitle: video.snippet.title
+        )
 
-        let message = MSMessage()
-        let layout = MSMessageTemplateLayout()
+        player.modalPresentationStyle = .fullScreen
 
-        layout.caption = "MiniTube"
-        layout.subcaption = video.snippet.title
-        layout.trailingCaption = "YouTube"
-
-        message.layout = layout
-        message.url = videoURL
-
-        conversation.insert(message) { [weak self] error in
-            DispatchQueue.main.async {
-                if error == nil {
-                    self?.statusLabel.text =
-                        "Video je připravené k odeslání."
-                } else {
-                    self?.statusLabel.text =
-                        "Nepodařilo se vložit video."
-                }
-            }
-        }
+        present(player, animated: true)
     }
 }
+
+// MARK: - MiniTube Player
+
+final class MiniTubePlayerViewController: UIViewController {
+
+    private let videoID: String
+    private let videoTitle: String
+
+    private let webView: WKWebView = {
+
+        let configuration = WKWebViewConfiguration()
+
+        configuration.allowsInlineMediaPlayback = true
+
+        let webView = WKWebView(
+            frame: .zero,
+            configuration: configuration
+        )
+
+        webView.backgroundColor = .black
+        webView.isOpaque = false
+        webView.scrollView.isScrollEnabled = false
+        webView.translatesAutoresizingMaskIntoConstraints = false
+
+        return webView
+    }()
+
+    init(
+        videoID: String,
+        videoTitle: String
+    ) {
+        self.videoID = videoID
+        self.videoTitle = videoTitle
+
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+
+        setupPlayerInterface()
+        loadVideo()
+    }
+
+    // MARK: Player Interface
+
+    private func setupPlayerInterface() {
+
+        view.backgroundColor = .black
+
+        let closeButton = UIButton(type: .system)
+
+        closeButton.setTitle("‹  Zpět", for: .normal)
+        closeButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
+        closeButton.tintColor = .white
+
+        closeButton.addTarget(
+            self,
+            action: #selector(closePlayer),
+            for: .touchUpInside
+        )
+
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+
+        let titleLabel = UILabel()
+
+        titleLabel.text = videoTitle
+        titleLabel.textColor = .white
+        titleLabel.font = .systemFont(
+            ofSize: 15,
+            weight: .semibold
+        )
+        titleLabel.numberOfLines = 2
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        view.addSubview(closeButton)
+        view.addSubview(titleLabel)
+        view.addSubview(webView)
+
+        NSLayoutConstraint.activate([
+
+            closeButton.topAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.topAnchor,
+                constant: 8
+            ),
+
+            closeButton.leadingAnchor.constraint(
+                equalTo: view.leadingAnchor,
+                constant: 16
+            ),
+
+            titleLabel.centerYAnchor.constraint(
+                equalTo: closeButton.centerYAnchor
+            ),
+
+            titleLabel.leadingAnchor.constraint(
+                equalTo: closeButton.trailingAnchor,
+                constant: 12
+            ),
+
+            titleLabel.trailingAnchor.constraint(
+                equalTo: view.trailingAnchor,
+                constant: -12
+            ),
+
+            webView.topAnchor.constraint(
+                equalTo: closeButton.bottomAnchor,
+                constant: 16
+            ),
+
+            webView.leadingAnchor.constraint(
+                equalTo: view.leadingAnchor
+            ),
+
+            webView.trailingAnchor.constraint(
+                equalTo: view.trailingAnchor
+            ),
+
+            webView.bottomAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.bottomAnchor
+            )
+        ])
+    }
+
+    // MARK: Load YouTube Video
+
+    private func loadVideo() {
+
+        let html = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+
+        <meta name="viewport"
+              content="width=device-width,
+              initial-scale=1.0,
+              maximum-scale=1.0,
+              user-scalable=no">
+
+        <style>
+
+            html, body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                background: black;
+                overflow: hidden;
+            }
+
+            iframe {
+                width: 100%;
+                height: 100%;
+                border: 0;
+            }
+
+        </style>
+
+        </head>
+
+        <body>
+
+            <iframe
+                src="https://www.youtube.com/embed/\(videoID)?playsinline=1"
+                title="MiniTube YouTube Player"
+                allow="accelerometer;
+                       autoplay;
+                       clipboard-write;
+                       encrypted-media;
+                       gyroscope;
+                       picture-in-picture;
+                       web-share"
+                allowfullscreen>
+            </iframe>
+
+        </body>
+        </html>
+        """
+
+        webView.loadHTMLString(
+            html,
+            baseURL: URL(string: "https://www.youtube.com")
+        )
+    }
+
+    // MARK: Close Player
+
+    @objc private func closePlayer() {
+        dismiss(animated: true)
+    }
+}
+```
