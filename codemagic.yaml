@@ -6,6 +6,8 @@ workflows:
 
     environment:
       xcode: latest
+      groups:
+        - minitube
 
     scripts:
       - name: Install XcodeGen
