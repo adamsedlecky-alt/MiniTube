@@ -1,4 +1,3 @@
-```swift
 import UIKit
 import Messages
 import WebKit
@@ -664,4 +663,3 @@ final class MiniTubePlayerViewController: UIViewController {
         dismiss(animated: true)
     }
 }
-```
