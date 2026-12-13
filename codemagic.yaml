@@ -27,7 +27,7 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-            - name: Inject YouTube API Key
+      - name: Inject YouTube API Key
         script: |
           python3 - <<'PY'
           import os
