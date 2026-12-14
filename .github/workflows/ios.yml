@@ -1,0 +1,73 @@
+name: Build MiniTube IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build MiniTube
+        run: |
+          xcodebuild \
+            -project MiniTube.xcodeproj \
+            -scheme MiniTube \
+            -configuration Debug \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Inject YouTube API Key
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import plistlib
+
+          key = os.environ.get("YOUTUBE_API_KEY")
+          if not key:
+              raise SystemExit("YOUTUBE_API_KEY is missing")
+
+          path = "build/Build/Products/Debug-iphoneos/MiniTube.app/PlugIns/MiniTubeMessagesExtension.appex/Info.plist"
+
+          with open(path, "rb") as f:
+              data = plistlib.load(f)
+
+          data["YOUTUBE_API_KEY"] = key
+
+          with open(path, "wb") as f:
+              plistlib.dump(data, f)
+
+          print("API key injected successfully.")
+          PY
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Debug-iphoneos/MiniTube.app Payload/
+          zip -qry MiniTube.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniTube-IPA
+          path: MiniTube.ipa
+          retention-days: 7
